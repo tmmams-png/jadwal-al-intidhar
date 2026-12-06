@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>جدول الانتظار</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--main:#1f3a5f;--accent:#2e7d64;--bg:#f3f5f8;--card:#fff;--line:#dfe4ea;--muted:#64707e;--warn:#b45309}
@@ -78,12 +80,12 @@ button:disabled{background:#b8c2cc;cursor:not-allowed;color:#fff}
 
   <div class="card" id="actionsCard">
     <div class="actions">
-      <button id="btnPrint" class="main" disabled onclick="doPrint()">طباعة</button>
-      <button id="btnPdf" disabled onclick="doPrint()">حفظ PDF</button>
-      <button id="btnDl" class="main" disabled onclick="downloadSheet()">تحميل الورقة</button>
+      <button id="btnPrint" class="main" disabled onclick="doPrint()">طباعة A4</button>
+      <button id="btnPdf" disabled onclick="savePdfMobile()">حفظ PDF للجوال</button>
+      <button id="btnDl" class="main" disabled onclick="savePng()">حفظ PNG</button>
     </div>
     <p id="msg"></p>
-    <p class="hint">الأزرار تتفعل بعد اختيار بديل أو «بدون بديل» لحصة واحدة على الأقل. الورقة تضم كل المعلمين الغائبين. لحفظ الملف بصيغة PDF اختر «حفظ كملف PDF» من نافذة الطباعة.</p>
+    <p class="hint">الأزرار تتفعل بعد اختيار بديل أو «بدون بديل» لحصة واحدة على الأقل. «طباعة A4» للطابعة، و«حفظ PDF للجوال» و«حفظ PNG» لحفظ ملف بتنسيق الجوال.</p>
   </div>
 </main>
 
@@ -324,23 +326,68 @@ function doPrint(){
   renderSheet();
   sheet.classList.add('open');
   sheet.scrollIntoView({behavior:'smooth', block:'start'});
-  $('msg').textContent = 'تمت تهيئة ورقة الطباعة بالأسفل. إذا لم تظهر نافذة الطباعة، فالمعاينة هنا لا تدعم الطباعة: افتح الملف في متصفح سفاري من زر النقاط الثلاث ثم اضغط طباعة، أو استخدم زر «تحميل الورقة» وافتح الملف الذي يُنزل في سفاري.';
+  $('msg').textContent = 'اختر الطابعة، أو اختر «حفظ كملف PDF» من نافذة الطباعة. الورقة مهيأة لصفحة A4.';
   try { window.print(); } catch(e) {}
 }
 
-function downloadSheet(){
-  const html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>جدول الانتظار</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet"><style>body{margin:16px;background:#fff}' + document.querySelector('style').textContent + '@media print{.noprint{display:none}}</style></head><body>' +
-    sheetBodyHtml() + '<p class="noprint"><button onclick="window.print()">طباعة / حفظ PDF</button></p></body></html>';
-  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+async function captureSheet(){
+  renderSheet();
+  const sheet = $('sheet');
+  sheet.classList.add('open');
+  const oldWidth = sheet.style.width;
+  sheet.style.width = '420px';
+  sheet.scrollIntoView({block:'start'});
+  await new Promise(r => setTimeout(r, 200));
+  try {
+    return await html2canvas(sheet, {scale: 2, backgroundColor: '#ffffff', useCORS: true});
+  } finally {
+    sheet.style.width = oldWidth;
+  }
+}
+
+function saveBlob(blob, name){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'ورقة_الانتظار.html';
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  $('msg').textContent = 'تم تجهيز ملف الورقة. افتحه من مجلد التنزيلات بمتصفح سفاري واضغط طباعة ثم حفظ كملف PDF.';
+}
+
+function libsReady(){
+  return typeof html2canvas === 'function' && !!window.jspdf;
+}
+
+async function savePng(){
+  if(!libsReady()){ $('msg').textContent = 'تعذّر تحميل أداة الحفظ. تأكد من اتصال الإنترنت وأعد المحاولة.'; return; }
+  $('msg').textContent = 'جارٍ تجهيز الصورة...';
+  try {
+    const c = await captureSheet();
+    c.toBlob(b => {
+      saveBlob(b, 'جدول_الانتظار.png');
+      $('msg').textContent = 'تم تجهيز الصورة.';
+    }, 'image/png');
+  } catch(err) {
+    $('msg').textContent = 'تعذّر الحفظ: ' + err.message;
+  }
+}
+
+async function savePdfMobile(){
+  if(!libsReady()){ $('msg').textContent = 'تعذّر تحميل أداة الحفظ. تأكد من اتصال الإنترنت وأعد المحاولة.'; return; }
+  $('msg').textContent = 'جارٍ تجهيز ملف PDF...';
+  try {
+    const c = await captureSheet();
+    const {jsPDF} = window.jspdf;
+    const w = c.width / 2, h = c.height / 2;
+    const pdf = new jsPDF({unit:'px', format:[w, h], orientation: h >= w ? 'portrait' : 'landscape'});
+    pdf.addImage(c.toDataURL('image/png'), 'PNG', 0, 0, w, h);
+    saveBlob(pdf.output('blob'), 'جدول_الانتظار.pdf');
+    $('msg').textContent = 'تم تجهيز ملف PDF بتنسيق الجوال.';
+  } catch(err) {
+    $('msg').textContent = 'تعذّر الحفظ: ' + err.message;
+  }
 }
 
 function init(){
