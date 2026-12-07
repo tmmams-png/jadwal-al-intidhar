@@ -51,7 +51,11 @@ select{width:100%;padding:12px;font-size:16px;border:1px solid #c5ced9;border-ra
 .ttbl td.busy{background:#e8f1ec;color:#1d4d3a}
 .ttbl .hl{box-shadow:inset 0 0 0 2px var(--accent)}
 .ttbl .pn small{display:block;font-size:10px;color:var(--muted)}
-@media print{.tname{text-decoration:none;color:inherit;cursor:default}}
+.tname.gap-far,.tlink.gap-far{color:#c62828}
+.tname.gap-near,.tlink.gap-near{color:#2e7d32}
+.tlink.gap-far{background:#fdecec}
+.tlink.gap-near{background:#e8f5e9}
+@media print{.tname{text-decoration:none;cursor:default;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 button{flex:1;min-width:120px;padding:14px;font-size:16px;border:0;border-radius:10px;color:#fff;background:var(--accent);font-family:inherit;cursor:pointer}
 button.main{background:var(--main)}
@@ -244,7 +248,7 @@ function blockHtml(b, idx){
               ${opts}
             </select>
             ${freeTxt}
-            ${cur && cur !== NONE ? `<button class="tlink" onclick="showTeacher('${encodeURIComponent(cur)}','${b.day}')">جدول ${esc(cur)}</button>` : ''}
+            ${cur && cur !== NONE ? `<button class="tlink ${gapClass(cur, b.day, r.p)}" onclick="showTeacher('${encodeURIComponent(cur)}','${b.day}')">جدول ${esc(cur)}</button>` : ''}
           </div>`;
         }).join('');
     }
@@ -267,6 +271,15 @@ function blockHtml(b, idx){
     </div>
     <div style="margin-top:12px">${body}</div>
   </div>`;
+}
+
+// colour rule: nearest official period of the substitute that day vs the covered period
+// gap > 2 periods -> red, otherwise green; no official period that day -> no colour
+function gapClass(name, day, p){
+  const mine = rows.filter(r => r.t === name && r.day === day);
+  if(!mine.length) return '';
+  const g = Math.min(...mine.map(r => Math.abs(r.p - p)));
+  return g > 2 ? 'gap-far' : 'gap-near';
 }
 
 // official weekly timetable of a teacher, with the chosen day summarised
@@ -346,7 +359,7 @@ function sheetBodyHtml(){
       subRows += `<tr class="grp"><td colspan="4">${esc(i.day)}</td></tr>`;
       lastDay = i.day;
     }
-    const nameHtml = i.t ? `<span class="tname" onclick="showTeacher('${encodeURIComponent(i.t)}','${i.day}')">${esc(i.name)}</span>` : esc(i.name);
+    const nameHtml = i.t ? `<span class="tname ${gapClass(i.t, i.day, i.p)}" onclick="showTeacher('${encodeURIComponent(i.t)}','${i.day}')">${esc(i.name)}</span>` : esc(i.name);
     subRows += `<tr><td>${i.p}</td><td>${esc(i.sec)}</td><td class="r">${nameHtml}</td><td class="sign"></td></tr>`;
   });
 
