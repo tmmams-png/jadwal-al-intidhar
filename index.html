@@ -55,6 +55,8 @@ select{width:100%;padding:12px;font-size:16px;border:1px solid #c5ced9;border-ra
 .tname.gap-near,.tlink.gap-near{color:#2e7d32}
 .tlink.gap-far{background:#fdecec}
 .tlink.gap-near{background:#e8f5e9}
+.prow select option.gap-far{color:#c62828}
+.prow select option.gap-near{color:#2e7d32}
 @media print{.tname{text-decoration:none;cursor:default;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 button{flex:1;min-width:120px;padding:14px;font-size:16px;border:0;border-radius:10px;color:#fff;background:var(--accent);font-family:inherit;cursor:pointer}
@@ -231,7 +233,7 @@ function blockHtml(b, idx){
           const free = freeFor(b, r.p);
           const cur = b.assign[r.p];
           const opts = free.map(t =>
-            `<option value="${esc(t)}"${cur === t ? ' selected' : ''}>${esc(t)} (حصصه اليوم: ${dayLoad[r.day+'|'+t]||0})</option>`
+            `<option class="${gapClass(t, r.day, r.p)}" value="${esc(t)}"${cur === t ? ' selected' : ''}>${gapMark(t, r.day, r.p)}${esc(t)} (حصصه اليوم: ${dayLoad[r.day+'|'+t]||0})</option>`
           ).join('');
           const freeTxt = free.length
             ? `<div class="free">المعلمون المتاحون في هذه الحصة: ${free.length}</div>`
@@ -280,6 +282,12 @@ function gapClass(name, day, p){
   if(!mine.length) return '';
   const g = Math.min(...mine.map(r => Math.abs(r.p - p)));
   return g > 2 ? 'gap-far' : 'gap-near';
+}
+
+// marker shown inside native pickers (iOS ignores option colours)
+function gapMark(name, day, p){
+  const c = gapClass(name, day, p);
+  return c === 'gap-near' ? '🟢 ' : c === 'gap-far' ? '🔴 ' : '';
 }
 
 // official weekly timetable of a teacher, with the chosen day summarised
